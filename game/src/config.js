@@ -9,8 +9,8 @@ export const H = 720;
 // The three locks, in the order the clue chain opens them.
 export const LOCKS = [
   { id: 'safe', label: 'SAFE · KEYPAD' },
-  { id: 'cabinet', label: 'CABINET · PADLOCK' },
-  { id: 'door', label: 'DOOR · SYMBOL DIAL' },
+  { id: 'cabinet', label: 'CABINET' },
+  { id: 'door', label: 'DOOR · DIAL' },
 ];
 
 // Dial symbols. The UV mural shows three of these, in order, for each seed.
@@ -24,19 +24,9 @@ export const PIN_TOTAL = 6;
 export const NOTE_TOTAL = 4;
 export const ACHIEVEMENT_TOTAL = 8;
 
-// Difficulty, chosen on the cover before the dawn countdown starts.
-// dawn = seconds until dawn breaks (the countdown pauses inside close-up
-// panels, so reading clues is never punished); hintCost is grade points
-// per hint; wrongPenalty is dawn seconds a wrong keypad code burns.
-export const DIFFICULTIES = {
-  story:    { id: 'story',    label: 'Story',    dawn: 900, hintCost: 3,  wrongPenalty: 0,
-              blurb: '15:00 to dawn · hints −3 · wrong codes free' },
-  classic:  { id: 'classic',  label: 'Classic',  dawn: 600, hintCost: 6,  wrongPenalty: 15,
-              blurb: '10:00 to dawn · hints −6 · wrong code −0:15' },
-  ironmoth: { id: 'ironmoth', label: 'Ironmoth', dawn: 360, hintCost: 12, wrongPenalty: 30,
-              blurb: '6:00 to dawn · hints −12 · wrong code −0:30' },
-};
-export const DIFFICULTY_IDS = ['story', 'classic', 'ironmoth'];
+// No cover gate, no difficulty select, no countdown: the game opens
+// straight into the room. The only clock is a count-up timer in the
+// inventory bar — it never pressures the player, it just records the run.
 
 // Inventory items, in the order the chain earns them.
 export const ITEMS = {
@@ -46,9 +36,9 @@ export const ITEMS = {
   uvTorch: { label: 'UV torch', hint: 'Reveals what the room hides in plain sight.' },
   crank: { label: 'Dial crank', hint: 'Fits the socket beside the door dial.' },
   ledger: { label: 'Ledger page', hint: 'Violet light for the blank wall — and a time in the margin, for the clock.' },
-  windowNote: { label: 'Sill note', hint: '“Dawn takes the pins first. Be out, or be the collection.”' },
+  windowNote: { label: 'Sill note', hint: '“The collector takes the pins first. Be out, or be the collection.”' },
   keeperNote: { label: 'Keeper’s note', hint: '“Six pins, and the vault calls you keeper instead of specimen.”' },
-  mothSeal: { label: 'Moth seal', hint: 'Wax and silver. Breaking it bought back ninety seconds of night.' },
+  mothSeal: { label: 'Moth seal', hint: 'Wax and silver, stamped with a moth. The keeper’s mark.' },
   mothPin: { label: 'Moth pin', hint: 'A collector’s pin. Six are hidden in the room.' },
 };
 
@@ -73,7 +63,7 @@ export const hotspotById = (id) => HOTSPOTS.find((h) => h.id === id);
 // Objective line per chain stage (state.stage). Always names the next lock,
 // never the answer: the clues in the room carry the answers.
 export const OBJECTIVES = [
-  'Search the room. Something here opens the safe under the desk.',
+  'Search the room — the painting’s moths know the safe code.',
   'The safe is open. Its brass key fits one padlock in this room.',
   'Cabinet open. Fit the crank, then learn the door dial’s order.',
   'The dial remembers the mural. Set the three symbols and turn.',
@@ -81,8 +71,8 @@ export const OBJECTIVES = [
 ];
 
 // Tiered hints per stage: a nudge, then the mechanism, then nearly the answer.
-// A hint is offered only once the room has stalled (or on H), and each one
-// costs grade — the room should be solved by looking, not by asking.
+// Hints are free — no grade cost, no time penalty. They glow once the room
+// has stalled (or press H any time); taking one only forfeits Unaided.
 export const HINTS = [
   [
     'The painting is not decoration. Look at what each moth carries on its wings.',
@@ -97,7 +87,7 @@ export const HINTS = [
   [
     'The ledger page mentions violet light, a blank-looking wall, and a time in its margin.',
     'Use the UV torch on the blank wall; set the stopped clock to the ledger’s margin time.',
-    'Shine the torch for the dial order. The clock drawer holds a pin, a note and ninety seconds.',
+    'Shine the torch for the dial order. The clock drawer holds a pin, a note and a seal.',
   ],
   [
     'The mural’s three symbols, left to right, are the dial setting.',

@@ -118,7 +118,6 @@ export function playCue(cue) {
       [784, 988, 1175].forEach((f, i) => tone(f, 0.8, { gain: 0.08, delay: i * 0.14 }));
       noise(0.14, { gain: 0.1, freq: 900, delay: 0.4 });
       break;
-    case 'dawn': tone(196, 1.4, { type: 'triangle', gain: 0.1, slide: 98 }); break;
     case 'escape':
       [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.7, { gain: 0.09, delay: i * 0.18 }));
       break;

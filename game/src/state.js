@@ -5,26 +5,23 @@
 //   UV torch on the blank wall -> mural symbol order -> door dial -> out
 // Side chains: rug -> screwdriver -> vent -> torn note; and the stopped
 // clock — the ledger margin names a time, setting the hands to it springs
-// a drawer with a pin, the keeper's note and a seal worth +90s of night.
-// Pressure: a dawn countdown (length by difficulty) that pauses inside
-// close-up panels; wrong codes burn dawn, hints cost grade. Six moth
-// pins earn the secret Mothkeeper ending; four lore notes, eight
-// achievements and an S/A/B/C grade are judged on the escape card.
+// a drawer with a pin, the keeper's note and a moth seal.
+// No cover gate and no countdown: play starts in the room at once, the
+// timer only counts up, wrong codes cost nothing but a buzz, and hints
+// are free. Six moth pins earn the secret Mothkeeper ending; four lore
+// notes, eight achievements and an S/A/B/C grade are judged on the
+// escape card.
 // render.js and panels.js only read this state; every rule lives here so
 // the headless test can solve the room exactly as a player would.
 
-import { DIFFICULTIES, HINTS, OBJECTIVES, PIN_TOTAL, SYMBOLS } from './config.js';
+import { HINTS, OBJECTIVES, PIN_TOTAL, SYMBOLS } from './config.js';
 import { mulberry32, rollCode, shuffled } from './random.js';
 
-export function createGame(seed = 7, difficulty = 'classic') {
+export function createGame(seed = 7) {
   const rng = mulberry32(seed);
-  const mode = DIFFICULTIES[difficulty] ? difficulty : 'classic';
   return {
     seed,
-    difficulty: mode,                          // story | classic | ironmoth
-    started: false,                            // cover / difficulty select first
-    dawnLeft: DIFFICULTIES[mode].dawn,         // seconds until dawn breaks
-    dawnExpired: false,
+    started: true,                             // straight into the room, no cover gate
     ending: null,                              // 'mothkeeper' | 'normal'
     code: rollCode(rng),                       // safe keypad, from the moths
     dialOrder: shuffled(rng, SYMBOLS).slice(0, 3), // mural order, for the door
@@ -46,7 +43,7 @@ export function createGame(seed = 7, difficulty = 'classic') {
     keypad: '',                                // digits typed so far
     dial: [0, 1, 2],                           // symbol index per ring
     panel: null,                               // open close-up, or null (the room)
-    message: 'Rain on the glass. One room, three locks, no handle on your side.',
+    message: 'One room, three locks. Count what the moths carry.',
     messageAt: 0,
     journal: ['Locked in the Mothlight Vault. The door has a symbol dial and no handle.'],
     hintsUsed: 0,
@@ -108,40 +105,6 @@ function findNote(s, id, text, journalText) {
 }
 
 export const formatClock = (h, m) => `${h}:${String(m).padStart(2, '0')}`;
-export const difficultyOf = (s) => DIFFICULTIES[s.difficulty];
-export const dawnRemaining = (s) => Math.max(0, Math.ceil(s.dawnLeft));
-export const dawnFraction = (s) =>
-  Math.max(0, Math.min(1, s.dawnLeft / difficultyOf(s).dawn));
-
-// Cover screen: pick a difficulty, then begin. The dawn countdown only
-// runs once started, outside panels, and before escaping.
-export function setDifficulty(s, id) {
-  if (s.started || !DIFFICULTIES[id]) return false;
-  s.difficulty = id;
-  s.dawnLeft = DIFFICULTIES[id].dawn;
-  s.events.push('click');
-  return true;
-}
-
-export function startGame(s) {
-  if (s.started) return false;
-  s.started = true;
-  s.lastProgressAt = s.time;
-  say(s, `Dawn in ${formatTime(dawnRemaining(s))}. One room, three locks, six pins. Go.`);
-  s.events.push('unlock');
-  return true;
-}
-
-// The HUD objective tracker: main chain plus the optional clock drawer.
-export function objectiveChecklist(s) {
-  return [
-    { id: 'safe', label: 'Safe', done: s.flags.safeOpen },
-    { id: 'cabinet', label: 'Cabinet', done: s.flags.cabinetOpen },
-    { id: 'clock', label: 'Clock drawer', done: s.flags.clockDrawerOpen },
-    { id: 'mural', label: 'UV mural', done: s.flags.muralSeen },
-    { id: 'door', label: 'Door dial', done: s.flags.doorOpen },
-  ];
-}
 
 // Eight achievements, judged live and listed on the escape card.
 export function achievements(s) {
@@ -154,7 +117,7 @@ export function achievements(s) {
     { id: 'collector', label: 'Pin Collector', desc: 'Find 3 moth pins', unlocked: s.pins >= 3 },
     { id: 'mothkeeper', label: 'Mothkeeper', desc: 'Escape with all 6 pins', unlocked: out && s.pins >= PIN_TOTAL },
     { id: 'unaided', label: 'Unaided', desc: 'Escape with no hints', unlocked: out && s.hintsUsed === 0 },
-    { id: 'beforedawn', label: 'Before Dawn', desc: 'Escape before dawn breaks', unlocked: out && !s.dawnExpired },
+    { id: 'swiftmoth', label: 'Swift Moth', desc: 'Escape in under 6:00', unlocked: out && s.time <= 360 },
   ];
 }
 
@@ -250,8 +213,8 @@ export function interact(s, id) {
       if (!s.flags.windowSearched) {
         s.flags.windowSearched = true;
         findNote(s, 'windowNote',
-          'Tucked in the sill: “Dawn takes the pins first. Be out, or be the collection.”',
-          'Sill note: “Dawn takes the pins first. Be out, or be the collection.”');
+          'Tucked in the sill: “The collector takes the pins first. Be out, or be the collection.”',
+          'Sill note: “The collector takes the pins first. Be out, or be the collection.”');
         return true;
       }
       say(s, 'Rain, a flooded lane, lamplight far off. The glass is barred with lead.');
@@ -280,11 +243,7 @@ export function keypadPress(s, digit) {
     return 'unlocked';
   }
   s.wrongCodes += 1;
-  const penalty = difficultyOf(s).wrongPenalty;
-  if (penalty > 0 && s.started) burnDawn(s, penalty);
-  say(s, penalty > 0 && s.started
-    ? `A flat buzz — and dawn jumps ${penalty}s closer. Count the moths.`
-    : 'A flat buzz. The moths would not approve of guessing.');
+  say(s, 'A flat buzz. No penalty — count the moths on the painting.');
   s.events.push('buzz');
   return 'wrong';
 }
@@ -396,7 +355,7 @@ export function escape(s) {
 
 // The stopped clock: turn the hands, then try the drawer. The ledger
 // margin names the true time; the drawer pays a pin, the keeper's note
-// and a moth seal that buys back ninety seconds of night.
+// and a moth seal.
 export function setClock(s, dh = 0, dm = 0) {
   if (s.flags.clockDrawerOpen) return 'open';
   s.clockH = ((s.clockH - 1 + dh) % 12 + 12) % 12 + 1;
@@ -415,12 +374,10 @@ export function tryClock(s) {
     return 'locked';
   }
   s.flags.clockDrawerOpen = true;
-  s.dawnLeft += 90;
-  s.dawnExpired = s.dawnLeft <= 0;
   if (!has(s, 'mothSeal')) s.inventory.push('mothSeal');
   findNote(s, 'keeperNote',
-    'The drawer springs: a keeper’s note, a moth seal — and ninety seconds of night bought back.',
-    'Keeper’s note: “Six pins, and the vault calls you keeper instead of specimen.” Clock drawer open (+90s dawn).');
+    'The drawer springs: a keeper’s note and a moth seal, stamped in wax and silver.',
+    'Keeper’s note: “Six pins, and the vault calls you keeper instead of specimen.” Clock drawer open.');
   s.pins += 1;
   if (!has(s, 'mothPin')) s.inventory.push('mothPin');
   note(s, `Moth pin in the clock drawer (${s.pins}/${PIN_TOTAL}).`);
@@ -429,20 +386,9 @@ export function tryClock(s) {
   return 'unlocked';
 }
 
-// Dawn pressure: burning seconds can break dawn early. Dawn breaking is
-// not death — the room stays solvable, but the grade and the Before Dawn
-// achievement remember it.
-export function burnDawn(s, seconds) {
-  s.dawnLeft -= seconds;
-  if (s.dawnLeft <= 0 && !s.dawnExpired) {
-    s.dawnExpired = true;
-    s.events.push('dawn');
-    note(s, 'Dawn broke over the vault. Still escapable — the grade will remember.');
-  }
-}
-
-// Hints: offered when the room has stalled, tiered per stage, each one
-// recorded so the final grade can honour an unaided escape.
+// Hints: free, tiered per stage, glowing once the room has stalled.
+// Each one is recorded only so the Unaided achievement can honour an
+// escape that never asked — hints never cost grade or time.
 export const hintReady = (s) => !s.flags.escaped && s.time - s.lastProgressAt >= 45;
 
 export function takeHint(s) {
@@ -457,15 +403,12 @@ export function takeHint(s) {
 }
 
 export function grade(s) {
-  // S/A/B/C from time, hints (priced by difficulty), wrong codes, dawn
-  // remaining, pins, notes and the clock drawer.
-  const mode = difficultyOf(s);
-  let score = 72
+  // S/A/B/C from pins, notes, the clock drawer, wrong codes and a
+  // gentle time term. Hints are free and never touch the grade.
+  let score = 70
     + s.pins * 3
     + s.notes.length * 1.5
     + (s.flags.clockDrawerOpen ? 4 : 0)
-    + (s.dawnExpired ? -14 : Math.min(10, dawnRemaining(s) / 60))
-    - s.hintsUsed * mode.hintCost
     - s.wrongCodes * 3
     - Math.max(0, s.time / 60 - 6) * 3;
   score = Math.max(5, Math.min(100, Math.round(score)));
@@ -474,11 +417,9 @@ export function grade(s) {
 }
 
 export function tick(s, dt) {
-  if (!s.started || s.flags.escaped) return;
+  // Count-up only: the timer records the run, it never ends it.
+  if (s.flags.escaped) return;
   s.time += dt;
-  // The countdown pauses inside close-up panels: reading clues is free,
-  // wandering the room is not.
-  if (!s.panel) burnDawn(s, dt);
 }
 
 export const formatTime = (t) =>

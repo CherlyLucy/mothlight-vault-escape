@@ -6,11 +6,9 @@
 import { HOTSPOTS } from './config.js';
 import { panelButtons } from './panels.js';
 import { UI } from './render.js';
-import { DIFFICULTY_IDS } from './config.js';
 import {
   dialCycle, escape, fitCrank, interact, keypadClear, keypadPress,
-  pullLever, setClock, setDifficulty, shineMural, startGame, takeHint,
-  tryCabinet, tryClock,
+  pullLever, setClock, shineMural, takeHint, tryCabinet, tryClock,
 } from './state.js';
 
 const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -60,12 +58,6 @@ export function handlePanelButton(s, id) {
 
 // One click, routed: escape card > panel buttons > dial rings > UI > room.
 export function handleClick(s, p, hooks) {
-  if (!s.started) {
-    const card = UI.coverCards.find((c) => inside(p, c));
-    if (card) { setDifficulty(s, card.difficulty); return; }
-    if (inside(p, UI.begin)) startGame(s);
-    return;
-  }
   if (s.flags.escaped) { hooks.newRoom(); return; }
   if (s.panel) {
     const button = panelButtons(s).find((b) => inside(p, b));
@@ -92,11 +84,6 @@ export function handleClick(s, p, hooks) {
 
 export function handleKey(s, key, hooks) {
   if (key === 'm' || key === 'M') { hooks.toggleMute(); return; }
-  if (!s.started) {
-    if (['1', '2', '3'].includes(key)) setDifficulty(s, DIFFICULTY_IDS[Number(key) - 1]);
-    else if (key === 'Enter' || key === ' ') startGame(s);
-    return;
-  }
   if (s.flags.escaped) {
     if (key === 'r' || key === 'R' || key === 'Enter') hooks.newRoom();
     return;

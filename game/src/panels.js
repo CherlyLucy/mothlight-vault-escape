@@ -5,7 +5,7 @@
 
 import { ITEMS, SYMBOLS, W } from './config.js';
 import { drawItemIcon, drawMoth, drawSymbol, rr, text } from './render.js';
-import { dawnRemaining, dialSymbols, formatClock, formatTime, hasItem } from './state.js';
+import { dialSymbols, formatClock, formatTime, hasItem } from './state.js';
 
 export const PANEL = { x: 230, y: 84, w: 820, h: 528 };
 export const CLOSE_BTN = { id: 'close', x: PANEL.x + PANEL.w - 58, y: PANEL.y + 14, w: 44, h: 44 };
@@ -136,15 +136,15 @@ function drawSafePanel(ctx, s) {
     ctx.lineTo(x + w / 2 + Math.cos(a) * 52, y + 196 + Math.sin(a) * 52);
     ctx.stroke();
   }
-  text(ctx, s.wrongCodes ? `wrong codes so far: ${s.wrongCodes} — count the moths, don’t guess` : 'type digits, or click the keypad',
+  text(ctx, s.wrongCodes ? `wrong codes so far: ${s.wrongCodes} — no penalty, count the moths` : 'type digits, or click the keypad — wrong codes cost nothing',
     x + w / 2, y + h + 34, { size: 15, color: DIM, align: 'center', weight: 500 });
   for (const b of keypadButtons()) {
-    ctx.fillStyle = 'rgba(232,223,200,0.09)';
+    ctx.fillStyle = 'rgba(232,223,200,0.17)';
     rr(ctx, b.x, b.y, b.w, b.h, 10); ctx.fill();
-    ctx.strokeStyle = 'rgba(217,164,65,0.55)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(244,227,178,0.85)'; ctx.lineWidth = 2.2;
     rr(ctx, b.x, b.y, b.w, b.h, 10); ctx.stroke();
     text(ctx, b.label, b.x + b.w / 2, b.y + b.h / 2 + 1,
-      { size: 26, color: INK, align: 'center', font: 'ui-monospace, monospace' });
+      { size: 28, color: '#fff3cf', align: 'center', font: 'ui-monospace, monospace' });
   }
 }
 
@@ -251,7 +251,13 @@ function drawDoorPanel(ctx, s) {
       const sx = cx + Math.cos(a) * (r - 24);
       const sy = cy + Math.sin(a) * (r - 24);
       const chosen = i === s.dial[ring];
-      drawSymbol(ctx, name, sx, sy, ring === 2 ? 34 : 40, chosen ? '#f4e3b2' : 'rgba(169,159,131,0.55)');
+      if (chosen) {
+        ctx.fillStyle = 'rgba(217,164,65,0.28)';
+        ctx.beginPath(); ctx.arc(sx, sy, 25, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f4e3b2'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, 25, 0, Math.PI * 2); ctx.stroke();
+      }
+      drawSymbol(ctx, name, sx, sy, ring === 2 ? 34 : 40, chosen ? '#fff3cf' : 'rgba(216,201,160,0.78)');
     });
   });
   ctx.fillStyle = GOLD;
@@ -325,14 +331,14 @@ function drawFlavourPanel(ctx, s) {
     // Drawer under the face
     ctx.strokeStyle = open ? '#7fc98a' : 'rgba(217,164,65,0.7)'; ctx.lineWidth = 3;
     rr(ctx, cx - 86, cy + 112, 172, 34, 7); ctx.stroke();
-    text(ctx, open ? 'DRAWER OPEN ✓ +90s dawn' : 'drawer — shut', cx, cy + 130,
+    text(ctx, open ? 'DRAWER OPEN ✓' : 'drawer — shut', cx, cy + 130,
       { size: 15, color: open ? '#a8e0b2' : DIM, align: 'center', font: 'ui-monospace, monospace' });
     if (open) {
       drawItemIcon(ctx, 'keeperNote', cx - 190, cy + 40, 76);
       drawItemIcon(ctx, 'mothSeal', cx + 190, cy + 40, 76);
       drawItemIcon(ctx, 'mothPin', cx + 190, cy - 70, 60);
     } else {
-      text(ctx, 'Hour / minute buttons turn the hands. Dawn pauses while you think in here.',
+      text(ctx, 'Hour / minute buttons turn the hands. Take all the time you need.',
         cx, 478, { size: 15.5, color: DIM, align: 'center', weight: 500 });
     }
   }
@@ -361,7 +367,7 @@ function drawJournalPanel(ctx, s) {
   const carried = s.inventory.map((i) => ITEMS[i].label).join(' · ') || 'nothing yet';
   text(ctx, `Carrying: ${carried}`, PANEL.x + 52, PANEL.y + PANEL.h - 78,
     { size: 15.5, color: '#d8c9a0', weight: 500 });
-  text(ctx, `Dawn ${s.dawnExpired ? 'broke' : formatTime(dawnRemaining(s))} · pins ${s.pins}/6 · notes ${s.notes.length}/4 · hints ${s.hintsUsed} · wrong codes ${s.wrongCodes}`,
+  text(ctx, `Time ${formatTime(s.time)} · pins ${s.pins}/6 · notes ${s.notes.length}/4 · hints ${s.hintsUsed} (free) · wrong codes ${s.wrongCodes}`,
     PANEL.x + 52, PANEL.y + PANEL.h - 50, { size: 15, color: DIM, weight: 500 });
 }
 

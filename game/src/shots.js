@@ -1,15 +1,15 @@
 // Screenshot staging: ?shot=cover|keypad|uv|escape&seed=N puts the room
 // in a real mid-game state (same rules, same drawing) so screenshots/
 // are honest renders of the game itself, taken by its maker.
-//   cover  — title over the live room: difficulty select, dawn HUD,
-//            objective tracker, inventory bar
-//   keypad — the safe close-up, two digits in, dawn ticking behind it
+//   cover  — the first screen exactly as play opens: clean single-frame
+//            room, painting clue readable, inventory bar visible
+//   keypad — the safe close-up, two digits in
 //   uv     — the blank wall under violet light: the mural symbol order
 //   escape — Mothkeeper ending: grade, achievements, all six pins
 
 import {
   createGame, escape, fitCrank, interact, keypadPress, pullLever,
-  setClock, shineMural, startGame, tryCabinet, tryClock,
+  setClock, shineMural, tryCabinet, tryClock,
 } from './state.js';
 import { SYMBOLS } from './config.js';
 
@@ -40,16 +40,15 @@ function solveClock(s) {
 }
 
 export function stageShot(name, seed = 7) {
-  const s = createGame(seed, 'classic');
+  const s = createGame(seed);
   if (name === 'cover') {
-    // Pre-run cover over the untouched room; difficulty select showing.
-    s.message = 'Choose your night.';
+    // The untouched first screen: room, clue, locks, inventory — with the
+    // painting hovered so its label names the first clue.
+    s.hover = 'painting';
     s.events.length = 0;
     return s;
   }
-  startGame(s);
   s.time = 214;
-  s.dawnLeft = 386;
   if (name === 'keypad') {
     interact(s, 'window');
     interact(s, 'rug');
@@ -65,7 +64,6 @@ export function stageShot(name, seed = 7) {
     fitCrank(s);
     shineMural(s);
     s.panel = 'mural';
-    s.dawnLeft = 342;
   } else if (name === 'escape') {
     solveToCabinet(s);
     interact(s, 'plant');                    // pin
@@ -79,7 +77,6 @@ export function stageShot(name, seed = 7) {
     pullLever(s);
     escape(s);
     s.time = 286;
-    s.dawnLeft = 404;
   }
   s.lastProgressAt = s.time;
   s.events.length = 0;

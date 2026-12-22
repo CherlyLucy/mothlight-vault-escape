@@ -1,10 +1,10 @@
 // Mothlight Vault — entry point. Wires the canvas, the room state,
 // input, synthesized sound and the render loop. No network, no library:
 // open game/index.html in desktop Chrome and play.
-// Controls: cover difficulty select (click or 1/2/3, Enter begins) ·
-// click objects · Esc step back · H hint · J journal · M mute ·
-// Tab + Enter keyboard route · digits on the keypad · 1/2/3 turn dial rings.
-// The dawn countdown pauses inside close-up panels.
+// Controls: click objects (play starts in the room at once) · Esc step
+// back · H hint (free) · J journal · M mute · Tab + Enter keyboard
+// route · digits on the keypad · 1/2/3 turn dial rings. The timer only
+// counts up; nothing pressures the player.
 
 import { H, W } from './config.js';
 import { initAudio, playCue, setMuted } from './audio.js';
@@ -27,7 +27,7 @@ let state = shot ? stageShot(shot, seed) : createGame(seed);
 const hooks = {
   newRoom() {
     seed = Math.floor(Math.random() * 900000) + 10;
-    state = createGame(seed, state.difficulty);
+    state = createGame(seed);
     announce();
   },
   toggleMute() {
