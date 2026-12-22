@@ -1,20 +1,20 @@
-// Mothlight Vault — a one-room escape game with a dawn countdown: cover difficulty
-// select (Story 15:00 / Classic 10:00 / Ironmoth 6:00 to dawn; countdown pauses in
-// close-up panels, wrong codes burn dawn, hints cost grade), three chained locks
-// (safe keypad from the painting moths' wing spots, cabinet padlock, door symbol
-// dial read off a UV mural), a clue hidden in plain sight, an objective-tracker
-// checklist + dawn HUD, and a 10-slot inventory bar. Side chain: set the stopped
-// clock to the ledger margin's time to spring its drawer (pin + keeper's note +
-// moth seal worth +90s of night). Collectibles: 6 hidden silver moth pins (all 6
-// before escaping = secret Mothkeeper ending) and 4 lore notes; 8 achievements
-// and an S/A/B/C grade judged on the escape card; 62 headless tests pass
-// (chain 60/60 seeds, clock drawer 40/40). Entered in make.fun
-// best-escape-room-game-20261221-1600.
+// Mothlight Vault — a one-room escape game in a single frame. No cover gate,
+// no difficulty select, no countdown: play opens straight into the room, the
+// timer only counts up, wrong codes cost nothing and hints are free. Three
+// chained locks (safe keypad from the painting moths' wing spots, cabinet
+// padlock, door symbol dial read off a UV mural), a clue hidden in plain
+// sight, a slim HUD (objective + lock chips on top, count-up timer + 10-slot
+// inventory below). Side chain: set the stopped clock to the ledger margin's
+// time to spring its drawer (pin + keeper's note + moth seal). Collectibles:
+// 6 hidden silver moth pins (all 6 before escaping = secret Mothkeeper
+// ending) and 4 lore notes; 8 achievements and an S/A/B/C grade judged on
+// the escape card; 54 headless tests pass (chain 60/60 seeds, clock drawer
+// 40/40). Entered in make.fun best-escape-room-game-20261221-1600.
 // The game is this directory's game/ folder: plain static files (game/index.html plus ES
 // modules under game/src/), no library, no build step, no network request. This program
 // hands it in: it copies game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
-// Screenshots: 1-cover (difficulty select over the room, dawn HUD), 2-keypad (safe
+// Screenshots: 1-cover (clean first screen: room, painting clue, inventory), 2-keypad (safe
 // close-up), 3-uv (mural glowing under violet light), 4-escape (Mothkeeper ending,
 // grade + achievements) — staged via ?shot= in game/src/shots.js, real renders.
 //
