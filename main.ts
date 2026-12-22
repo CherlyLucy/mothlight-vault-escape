@@ -1,14 +1,22 @@
-// Mothlight Vault — a one-room escape game: three chained locks (safe keypad from the
-// painting moths' wing spots, cabinet padlock, door symbol dial read off a UV mural),
-// a clue hidden in plain sight, and an inventory bar of everything you find.
-// Entered in make.fun best-escape-room-game-20261221-1600.
+// Mothlight Vault — a one-room escape game with a dawn countdown: cover difficulty
+// select (Story 15:00 / Classic 10:00 / Ironmoth 6:00 to dawn; countdown pauses in
+// close-up panels, wrong codes burn dawn, hints cost grade), three chained locks
+// (safe keypad from the painting moths' wing spots, cabinet padlock, door symbol
+// dial read off a UV mural), a clue hidden in plain sight, an objective-tracker
+// checklist + dawn HUD, and a 10-slot inventory bar. Side chain: set the stopped
+// clock to the ledger margin's time to spring its drawer (pin + keeper's note +
+// moth seal worth +90s of night). Collectibles: 6 hidden silver moth pins (all 6
+// before escaping = secret Mothkeeper ending) and 4 lore notes; 8 achievements
+// and an S/A/B/C grade judged on the escape card; 62 headless tests pass
+// (chain 60/60 seeds, clock drawer 40/40). Entered in make.fun
+// best-escape-room-game-20261221-1600.
 // The game is this directory's game/ folder: plain static files (game/index.html plus ES
 // modules under game/src/), no library, no build step, no network request. This program
 // hands it in: it copies game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
-// Screenshots: 1-cover (the whole room, locks + inventory), 2-keypad (safe close-up),
-// 3-uv (mural glowing under violet light), 4-escape (door open, grade card) — staged
-// via ?shot= in game/src/shots.js, real renders of the game's own code.
+// Screenshots: 1-cover (difficulty select over the room, dawn HUD), 2-keypad (safe
+// close-up), 3-uv (mural glowing under violet light), 4-escape (Mothkeeper ending,
+// grade + achievements) — staged via ?shot= in game/src/shots.js, real renders.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
