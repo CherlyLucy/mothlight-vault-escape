@@ -17,6 +17,27 @@ export const LOCKS = [
 export const SYMBOLS = ['moth', 'moon', 'key', 'wave', 'star', 'eye'];
 export const SYMBOL_GLYPH = { moth: '🦋', moon: '☾', key: '⚿', wave: '≈', star: '★', eye: '◉' };
 
+// Collectibles and lore: six silver moth pins and four readable notes are
+// hidden around the room; all six pins before escaping earns the secret
+// Mothkeeper ending. Eight achievements are judged on the escape card.
+export const PIN_TOTAL = 6;
+export const NOTE_TOTAL = 4;
+export const ACHIEVEMENT_TOTAL = 8;
+
+// Difficulty, chosen on the cover before the dawn countdown starts.
+// dawn = seconds until dawn breaks (the countdown pauses inside close-up
+// panels, so reading clues is never punished); hintCost is grade points
+// per hint; wrongPenalty is dawn seconds a wrong keypad code burns.
+export const DIFFICULTIES = {
+  story:    { id: 'story',    label: 'Story',    dawn: 900, hintCost: 3,  wrongPenalty: 0,
+              blurb: '15:00 to dawn · hints −3 · wrong codes free' },
+  classic:  { id: 'classic',  label: 'Classic',  dawn: 600, hintCost: 6,  wrongPenalty: 15,
+              blurb: '10:00 to dawn · hints −6 · wrong code −0:15' },
+  ironmoth: { id: 'ironmoth', label: 'Ironmoth', dawn: 360, hintCost: 12, wrongPenalty: 30,
+              blurb: '6:00 to dawn · hints −12 · wrong code −0:30' },
+};
+export const DIFFICULTY_IDS = ['story', 'classic', 'ironmoth'];
+
 // Inventory items, in the order the chain earns them.
 export const ITEMS = {
   screwdriver: { label: 'Screwdriver', hint: 'Flat-head, still warm from under the rug.' },
@@ -24,8 +45,11 @@ export const ITEMS = {
   brassKey: { label: 'Brass key', hint: 'Heavy, cabinet-sized teeth.' },
   uvTorch: { label: 'UV torch', hint: 'Reveals what the room hides in plain sight.' },
   crank: { label: 'Dial crank', hint: 'Fits the socket beside the door dial.' },
-  ledger: { label: 'Ledger page', hint: '“Shine the violet light where the wall looks blank.”' },
-  mothPin: { label: 'Moth pin', hint: 'A collector’s pin. Three are hidden in the room.' },
+  ledger: { label: 'Ledger page', hint: 'Violet light for the blank wall — and a time in the margin, for the clock.' },
+  windowNote: { label: 'Sill note', hint: '“Dawn takes the pins first. Be out, or be the collection.”' },
+  keeperNote: { label: 'Keeper’s note', hint: '“Six pins, and the vault calls you keeper instead of specimen.”' },
+  mothSeal: { label: 'Moth seal', hint: 'Wax and silver. Breaking it bought back ninety seconds of night.' },
+  mothPin: { label: 'Moth pin', hint: 'A collector’s pin. Six are hidden in the room.' },
 };
 
 // Hotspots in room coordinates (x, y, w, h). `panel` opens a close-up;
@@ -71,9 +95,9 @@ export const HINTS = [
     'Open the cabinet close-up and use the brass key on its padlock.',
   ],
   [
-    'The ledger page mentions violet light and a blank-looking wall.',
-    'Use the UV torch on the blank wall between the clock and the bookshelf.',
-    'Shine the torch there: three glowing symbols are the dial order.',
+    'The ledger page mentions violet light, a blank-looking wall, and a time in its margin.',
+    'Use the UV torch on the blank wall; set the stopped clock to the ledger’s margin time.',
+    'Shine the torch for the dial order. The clock drawer holds a pin, a note and ninety seconds.',
   ],
   [
     'The mural’s three symbols, left to right, are the dial setting.',

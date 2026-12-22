@@ -4,13 +4,16 @@
 // and the vault door with its three-ring symbol dial. Inventory along the
 // bottom, the three locks and the objective along the top.
 
-import { H, HOTSPOTS, ITEMS, LOCKS, W, hotspotById } from './config.js';
-import { dialSymbols, formatTime, grade, hasItem, hintReady, locksOpen, objective } from './state.js';
+import { DIFFICULTIES, DIFFICULTY_IDS, H, HOTSPOTS, ITEMS, LOCKS, NOTE_TOTAL, PIN_TOTAL, W, hotspotById } from './config.js';
+import { achievements, dawnFraction, dawnRemaining, dialSymbols, formatTime, grade, hasItem, hintReady, locksOpen, objective, objectiveChecklist } from './state.js';
 
 export const UI = {
   hint: { x: 1052, y: 662, w: 104, h: 44 },
   journal: { x: 1166, y: 662, w: 104, h: 44 },
   mute: { x: 1218, y: 8, w: 52, h: 36 },
+  // Cover / difficulty select, drawn over the room before the run starts.
+  coverCards: DIFFICULTY_IDS.map((id, i) => ({ id: `difficulty:${id}`, difficulty: id, x: 250 + i * 272, y: 392, w: 252, h: 118 })),
+  begin: { id: 'begin', x: 490, y: 538, w: 300, h: 58 },
 };
 
 const INK = '#e8dfc8';
@@ -173,8 +176,14 @@ export function drawItemIcon(ctx, item, x, y, size = 34) {
     ctx.stroke();
     ctx.fillStyle = '#7a4a28'; rr(ctx, s * 0.3, -s * 0.42, s * 0.24, s * 0.3, 5); ctx.fill();
     ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(-s * 0.42, s * 0.3, s * 0.14, 0, Math.PI * 2); ctx.fill();
-  } else if (item === 'tornNote' || item === 'ledger') {
-    ctx.fillStyle = item === 'ledger' ? '#e6d7ae' : '#efe6cc';
+  } else if (item === 'mothSeal') {
+    ctx.fillStyle = '#8e2f3c';
+    ctx.beginPath(); ctx.arc(0, 0, s * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(0, 0, s * 0.31, 0, Math.PI * 2); ctx.stroke();
+    drawMoth(ctx, 0, s * 0.04, s / 150, 0, true);
+  } else if (item === 'tornNote' || item === 'ledger' || item === 'windowNote' || item === 'keeperNote') {
+    ctx.fillStyle = item === 'ledger' ? '#e6d7ae' : item === 'keeperNote' ? '#d9ccff' : '#efe6cc';
     ctx.beginPath();
     ctx.moveTo(-s * 0.34, -s * 0.44); ctx.lineTo(s * 0.34, -s * 0.44);
     ctx.lineTo(s * 0.34, s * 0.3); ctx.lineTo(s * 0.12, s * 0.44);
@@ -295,6 +304,12 @@ function drawWindow(ctx, s, t) {
     const ry = y + ((i * 67 + t * 260) % h);
     ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 17); ctx.stroke();
   }
+  // Dawn creeping up the glass as the countdown drains.
+  const dawnGlow = ctx.createLinearGradient(0, y + h, 0, y);
+  dawnGlow.addColorStop(0, `rgba(255,170,90,${(1 - dawnFraction(s)) * 0.42})`);
+  dawnGlow.addColorStop(1, 'rgba(255,170,90,0)');
+  ctx.fillStyle = dawnGlow;
+  ctx.fillRect(x, y, w, h);
   // Lead bars
   ctx.strokeStyle = '#17110c';
   ctx.lineWidth = 7;
@@ -307,7 +322,7 @@ function drawWindow(ctx, s, t) {
   ctx.fillRect(x - 16, y + h + 8, w + 32, 12);
 }
 
-function drawClock(ctx) {
+function drawClock(ctx, s, t) {
   const { x, y, w } = hotspotById('clock');
   ctx.fillStyle = '#3a281a'; rr(ctx, x, y, w, 150, 48); ctx.fill();
   ctx.fillStyle = '#e9dfc4';
@@ -321,19 +336,26 @@ function drawClock(ctx) {
     ctx.arc(x + w / 2 + Math.sin(a) * 32, y + 56 - Math.cos(a) * 32, i % 3 ? 2 : 3.4, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Stopped at 11:47
+  // Hands show the set time (stopped at 11:47 until the player turns them)
+  const hourAngle = ((s.clockH % 12) + s.clockM / 60) * Math.PI / 6;
+  const minAngle = s.clockM * Math.PI / 30;
   ctx.strokeStyle = '#2c2118'; ctx.lineCap = 'round';
   ctx.lineWidth = 5;
   ctx.beginPath(); ctx.moveTo(x + w / 2, y + 56);
-  ctx.lineTo(x + w / 2 + Math.sin((11.78 * Math.PI) / 6) * 20, y + 56 - Math.cos((11.78 * Math.PI) / 6) * 20); ctx.stroke();
+  ctx.lineTo(x + w / 2 + Math.sin(hourAngle) * 20, y + 56 - Math.cos(hourAngle) * 20); ctx.stroke();
   ctx.lineWidth = 3.4;
   ctx.beginPath(); ctx.moveTo(x + w / 2, y + 56);
-  ctx.lineTo(x + w / 2 + Math.sin((47 * Math.PI) / 30) * 30, y + 56 - Math.cos((47 * Math.PI) / 30) * 30); ctx.stroke();
-  // Pendulum, still
+  ctx.lineTo(x + w / 2 + Math.sin(minAngle) * 30, y + 56 - Math.cos(minAngle) * 30); ctx.stroke();
+  // Drawer seam under the face; it glows once sprung. Pendulum swings
+  // again only after the drawer opens — the clock remembers being alive.
+  ctx.strokeStyle = s.flags.clockDrawerOpen ? '#7fc98a' : 'rgba(217,164,65,0.55)';
+  ctx.lineWidth = 2;
+  rr(ctx, x + 14, y + 104, w - 28, 34, 5); ctx.stroke();
+  const swing = s.flags.clockDrawerOpen ? Math.sin(t * 2.6) * 14 : 0;
   ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(x + w / 2, y + 100); ctx.lineTo(x + w / 2, y + 132); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + w / 2, y + 100); ctx.lineTo(x + w / 2 + swing, y + 128); ctx.stroke();
   ctx.fillStyle = GOLD;
-  ctx.beginPath(); ctx.arc(x + w / 2, y + 136, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + w / 2 + swing, y + 132, 9, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawBookshelf(ctx, s) {
@@ -641,18 +663,18 @@ function drawTopBar(ctx, s) {
   ctx.fillRect(0, 50, W, 2);
   drawMoth(ctx, 34, 27, 0.34, 4, true);
   text(ctx, 'MOTHLIGHT VAULT', 62, 26, { size: 19, color: INK });
-  text(ctx, objective(s), 262, 26, { size: 16.5, color: '#d8c9a0', weight: 500 });
+  text(ctx, objective(s), 258, 26, { size: 14.5, color: '#d8c9a0', weight: 500 });
   // Lock chips
   const open = locksOpen(s);
   LOCKS.forEach((lock, i) => {
-    const x = 712 + i * 152;
+    const x = 782 + i * 140;
     ctx.fillStyle = open[i] ? 'rgba(70,130,80,0.35)' : 'rgba(232,223,200,0.08)';
-    rr(ctx, x, 9, 144, 32, 8); ctx.fill();
+    rr(ctx, x, 9, 132, 32, 8); ctx.fill();
     ctx.strokeStyle = open[i] ? '#7fc98a' : 'rgba(232,223,200,0.25)';
     ctx.lineWidth = 1.6;
-    rr(ctx, x, 9, 144, 32, 8); ctx.stroke();
-    text(ctx, `${open[i] ? '✓' : '🔒'} ${lock.label}`, x + 72, 26,
-      { size: 12.5, color: open[i] ? '#a8e0b2' : DIM, align: 'center', font: 'ui-monospace, monospace' });
+    rr(ctx, x, 9, 132, 32, 8); ctx.stroke();
+    text(ctx, `${open[i] ? '✓' : '🔒'} ${lock.label}`, x + 66, 26,
+      { size: 11.5, color: open[i] ? '#a8e0b2' : DIM, align: 'center', font: 'ui-monospace, monospace' });
   });
   text(ctx, s.muted ? '🔇' : '🔊', UI.mute.x + UI.mute.w / 2, 26, { size: 17, align: 'center' });
 }
@@ -663,21 +685,21 @@ function drawInventory(ctx, s, t) {
   ctx.fillStyle = 'rgba(217,164,65,0.5)';
   ctx.fillRect(0, 664, W, 2);
   text(ctx, 'INVENTORY', 18, 684, { size: 12, color: DIM, font: 'ui-monospace, monospace' });
-  text(ctx, `⏱ ${formatTime(s.time)}   🦋 pins ${s.pins}/3   hints ${s.hintsUsed}`, 18, 704,
-    { size: 13, color: DIM, weight: 500 });
-  const slots = 7;
+  text(ctx, `⏱ ${formatTime(s.time)}  🦋 pins ${s.pins}/${PIN_TOTAL}  notes ${s.notes.length}/${NOTE_TOTAL}`, 18, 704,
+    { size: 12.5, color: DIM, weight: 500 });
+  const slots = 10;
   for (let i = 0; i < slots; i++) {
-    const x = 196 + i * 118;
+    const x = 190 + i * 85;
     const item = s.inventory[i];
     ctx.fillStyle = item ? 'rgba(217,164,65,0.14)' : 'rgba(232,223,200,0.05)';
-    rr(ctx, x, 670, 108, 44, 8); ctx.fill();
+    rr(ctx, x, 670, 79, 44, 8); ctx.fill();
     ctx.strokeStyle = item ? 'rgba(217,164,65,0.65)' : 'rgba(232,223,200,0.16)';
     ctx.lineWidth = 1.6;
-    rr(ctx, x, 670, 108, 44, 8); ctx.stroke();
+    rr(ctx, x, 670, 79, 44, 8); ctx.stroke();
     if (item) {
-      drawItemIcon(ctx, item, x + 26, 692, 34);
-      const label = item === 'mothPin' ? `Moth pin ×${s.pins}` : ITEMS[item].label;
-      wrap(ctx, label, x + 48, 684, 58, 15, { size: 12.5, color: INK });
+      drawItemIcon(ctx, item, x + 20, 692, 30);
+      const label = item === 'mothPin' ? `Moth pin ×${s.pins}` : ITEMS[item].label.replace('Screwdriver', 'Screw driver');
+      wrap(ctx, label, x + 38, 684, 40, 14, { size: 11, color: INK });
     }
   }
   // Hint + journal buttons; the hint glows only once the room has stalled.
@@ -732,33 +754,142 @@ function drawHover(ctx, s) {
   text(ctx, h.label, x + w / 2, y + 16, { size: 15, color: '#f4e3b2', align: 'center' });
 }
 
+// HUD strip under the top bar: dawn countdown with a draining bar, the
+// objective tracker checklist, pins/notes and the difficulty mode.
+function drawHudStrip(ctx, s, t) {
+  ctx.fillStyle = 'rgba(9,13,16,0.88)';
+  ctx.fillRect(0, 52, W, 34);
+  ctx.fillStyle = 'rgba(217,164,65,0.35)';
+  ctx.fillRect(0, 86, W, 1.6);
+  const left = dawnRemaining(s);
+  const urgent = s.started && !s.dawnExpired && left <= 60;
+  const dawnColor = s.dawnExpired ? '#e07a5f' : urgent && Math.sin(t * 6) > 0 ? '#ffb199' : '#f4e3b2';
+  text(ctx, s.dawnExpired ? '☀ DAWN BROKE' : `🌅 DAWN ${formatTime(left)}`, 16, 70,
+    { size: 15, color: dawnColor, font: 'ui-monospace, monospace' });
+  // Draining dawn bar
+  ctx.fillStyle = 'rgba(232,223,200,0.14)';
+  rr(ctx, 168, 63, 150, 13, 6); ctx.fill();
+  ctx.fillStyle = s.dawnExpired ? '#e07a5f' : '#d9a441';
+  const fw = Math.max(0, 150 * dawnFraction(s));
+  if (fw > 2) { rr(ctx, 168, 63, fw, 13, 6); ctx.fill(); }
+  text(ctx, s.panel ? 'paused in close-up' : DIFFICULTIES[s.difficulty].label.toUpperCase(), 330, 70,
+    { size: 12, color: DIM, font: 'ui-monospace, monospace' });
+  // Objective tracker checklist
+  let x = 478;
+  for (const item of objectiveChecklist(s)) {
+    const label = `${item.done ? '☑' : '☐'} ${item.label}`;
+    ctx.font = '600 13.5px ui-monospace, monospace';
+    const w = ctx.measureText(label).width + 18;
+    ctx.fillStyle = item.done ? 'rgba(70,130,80,0.32)' : 'rgba(232,223,200,0.07)';
+    rr(ctx, x, 58, w, 23, 7); ctx.fill();
+    text(ctx, label, x + w / 2, 70,
+      { size: 13.5, color: item.done ? '#a8e0b2' : DIM, align: 'center', font: 'ui-monospace, monospace' });
+    x += w + 8;
+  }
+  text(ctx, `🦋 ${s.pins}/${PIN_TOTAL}   📄 ${s.notes.length}/${NOTE_TOTAL}   hints ${s.hintsUsed}`, 1264, 70,
+    { size: 13.5, color: INK, align: 'right', font: 'ui-monospace, monospace' });
+}
+
+// Living moths: five of them flutter the lamp and window light, wings
+// beating — the room is a collection, and some of it is awake.
+function drawFlyingMoths(ctx, t) {
+  const anchors = [[362, 392], [490, 180], [700, 300], [880, 240], [250, 300]];
+  anchors.forEach(([ax, ay], i) => {
+    const x = ax + Math.sin(t * (0.7 + i * 0.13) + i * 2.1) * 46;
+    const y = ay + Math.cos(t * (1.1 + i * 0.17) + i * 1.3) * 30;
+    const flap = 0.72 + Math.abs(Math.sin(t * 14 + i * 2)) * 0.45;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flap, 1);
+    ctx.translate(-x, -y);
+    drawMoth(ctx, x, y, 0.34, 0, true);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(244,227,178,0.25)';
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+// Cover: title over the live room, difficulty select, begin. The room
+// behind it is the real room — painting clue, locks, HUD and all.
+function drawCover(ctx, s, t) {
+  ctx.fillStyle = 'rgba(7,10,13,0.58)';
+  ctx.fillRect(0, 50, W, 614);
+  drawMoth(ctx, W / 2, 168, 1.15, 4, true);
+  text(ctx, 'MOTHLIGHT VAULT', W / 2, 252, { size: 54, color: INK, align: 'center' });
+  text(ctx, 'One room. Three locks. Dawn is coming for the collection — and you.', W / 2, 292,
+    { size: 19, color: '#d8c9a0', align: 'center', weight: 500 });
+  text(ctx, '3 chained locks · stopped-clock drawer · 6 hidden moth pins · 4 lore notes · 8 achievements · secret Mothkeeper ending',
+    W / 2, 326, { size: 15.5, color: DIM, align: 'center', weight: 500 });
+  text(ctx, 'CHOOSE YOUR NIGHT', W / 2, 362, { size: 14, color: GOLD, align: 'center', font: 'ui-monospace, monospace' });
+  for (const card of UI.coverCards) {
+    const mode = DIFFICULTIES[card.difficulty];
+    const chosen = s.difficulty === card.difficulty;
+    ctx.fillStyle = chosen ? 'rgba(217,164,65,0.24)' : 'rgba(15,26,26,0.92)';
+    rr(ctx, card.x, card.y, card.w, card.h, 14); ctx.fill();
+    ctx.strokeStyle = chosen ? GOLD : 'rgba(232,223,200,0.3)';
+    ctx.lineWidth = chosen ? 3 : 1.8;
+    rr(ctx, card.x, card.y, card.w, card.h, 14); ctx.stroke();
+    text(ctx, `${chosen ? '◉' : '○'} ${mode.label}`, card.x + card.w / 2, card.y + 32,
+      { size: 25, color: chosen ? '#f4e3b2' : INK, align: 'center' });
+    wrap(ctx, mode.blurb, card.x + card.w / 2, card.y + 66, card.w - 36, 19,
+      { size: 14.5, color: DIM, align: 'center', weight: 500 });
+  }
+  const b = UI.begin;
+  const pulse = 0.85 + Math.sin(t * 3.4) * 0.15;
+  ctx.fillStyle = `rgba(217,164,65,${0.32 * pulse})`;
+  rr(ctx, b.x, b.y, b.w, b.h, 13); ctx.fill();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 2.6;
+  rr(ctx, b.x, b.y, b.w, b.h, 13); ctx.stroke();
+  text(ctx, '▶  Begin the escape', W / 2, b.y + b.h / 2 + 1, { size: 22, color: '#f4e3b2', align: 'center' });
+  text(ctx, 'Keys 1 / 2 / 3 pick a night · Enter begins · click objects · H hint · J journal',
+    W / 2, 632, { size: 14.5, color: DIM, align: 'center', weight: 500 });
+}
+
 function drawEscapeCard(ctx, s) {
   const g = grade(s);
+  const keeper = s.ending === 'mothkeeper';
   ctx.fillStyle = 'rgba(7,10,13,0.62)';
   ctx.fillRect(0, 50, W, 614);
-  const x = W / 2 - 300, y = 150, w = 600, h = 380;
+  const x = W / 2 - 430, y = 104, w = 860, h = 500;
   ctx.fillStyle = 'rgba(16,24,24,0.97)';
   rr(ctx, x, y, w, h, 18); ctx.fill();
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 2.6;
+  ctx.strokeStyle = keeper ? '#b29cff' : GOLD; ctx.lineWidth = 2.8;
   rr(ctx, x, y, w, h, 18); ctx.stroke();
-  drawMoth(ctx, W / 2, y + 66, 0.9, 4, true);
-  text(ctx, 'YOU ESCAPED THE MOTHLIGHT VAULT', W / 2, y + 132, { size: 27, color: INK, align: 'center' });
-  text(ctx, 'Moths counted, padlock dropped, mural read by violet light.', W / 2, y + 166,
+  drawMoth(ctx, W / 2, y + 58, 0.95, 6, true);
+  text(ctx, keeper ? 'MOTHKEEPER ENDING' : 'YOU ESCAPED THE MOTHLIGHT VAULT', W / 2, y + 122,
+    { size: 30, color: keeper ? '#d9ccff' : INK, align: 'center' });
+  text(ctx, keeper
+    ? 'All six pins in hand, the vault names you keeper instead of specimen.'
+    : 'Moths counted, padlock dropped, mural read by violet light.', W / 2, y + 152,
     { size: 16.5, color: DIM, align: 'center', weight: 500 });
-  text(ctx, g.letter, W / 2 - 150, y + 248, { size: 92, color: GOLD, align: 'center' });
-  text(ctx, 'GRADE', W / 2 - 150, y + 306, { size: 14, color: DIM, align: 'center', font: 'ui-monospace, monospace' });
+  text(ctx, g.letter, x + 110, y + 262, { size: 104, color: GOLD, align: 'center' });
+  text(ctx, 'GRADE', x + 110, y + 330, { size: 14, color: DIM, align: 'center', font: 'ui-monospace, monospace' });
   const lines = [
+    `Mode               ${DIFFICULTIES[s.difficulty].label}`,
     `Time in the room   ${formatTime(s.time)}`,
-    `Hints taken        ${s.hintsUsed}`,
-    `Wrong codes        ${s.wrongCodes}`,
-    `Moth pins found    ${s.pins} / 3`,
+    `Dawn remaining     ${s.dawnExpired ? 'broke' : formatTime(dawnRemaining(s))}`,
+    `Hints / wrong      ${s.hintsUsed} / ${s.wrongCodes}`,
+    `Moth pins          ${s.pins} / ${PIN_TOTAL}`,
+    `Lore notes         ${s.notes.length} / ${NOTE_TOTAL}`,
     `Score              ${g.score} / 100`,
   ];
   lines.forEach((line, i) => {
-    text(ctx, line, W / 2 - 40, y + 208 + i * 30,
-      { size: 17, color: INK, font: 'ui-monospace, monospace', weight: 500 });
+    text(ctx, line, x + 208, y + 198 + i * 27,
+      { size: 15.5, color: INK, font: 'ui-monospace, monospace', weight: 500 });
   });
-  text(ctx, 'Press R — or click — for a new room (new code, new mural order)', W / 2, y + h - 30,
+  // Achievements: all eight, unlocked lit, the rest dimmed as a dare.
+  const ax = x + 500;
+  text(ctx, 'ACHIEVEMENTS', ax, y + 182, { size: 14, color: GOLD, font: 'ui-monospace, monospace' });
+  achievements(s).forEach((a, i) => {
+    const ay = y + 210 + i * 30;
+    text(ctx, a.unlocked ? '🏆' : '·', ax + 4, ay, { size: 15, align: 'center' });
+    text(ctx, a.label, ax + 28, ay,
+      { size: 16, color: a.unlocked ? '#f4e3b2' : 'rgba(169,159,131,0.55)' });
+  });
+  const unlocked = achievements(s).filter((a) => a.unlocked).length;
+  text(ctx, `${unlocked} / 8 unlocked`, ax, y + 210 + 8 * 30 + 6,
+    { size: 14, color: DIM, font: 'ui-monospace, monospace' });
+  text(ctx, 'Press R — or click — for a new room (new code, new mural, new clock time)', W / 2, y + h - 28,
     { size: 15.5, color: '#d8c9a0', align: 'center', weight: 500 });
 }
 
@@ -767,7 +898,7 @@ export function render(ctx, s, t) {
   drawWallAndFloor(ctx, t);
   drawPainting(ctx, s);
   drawWindow(ctx, s, t);
-  drawClock(ctx);
+  drawClock(ctx, s, t);
   drawMuralWall(ctx, s);
   drawBookshelf(ctx, s);
   drawDoor(ctx, s, t);
@@ -781,9 +912,12 @@ export function render(ctx, s, t) {
   vig.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 50, W, 614);
+  drawFlyingMoths(ctx, t);
   drawTopBar(ctx, s);
+  drawHudStrip(ctx, s, t);
   drawInventory(ctx, s, t);
-  if (!s.panel && !s.flags.escaped) drawMessage(ctx, s);
-  drawHover(ctx, s);
+  if (s.started && !s.panel && !s.flags.escaped) drawMessage(ctx, s);
+  if (s.started) drawHover(ctx, s);
+  if (!s.started) drawCover(ctx, s, t);
   if (s.flags.escaped) drawEscapeCard(ctx, s);
 }

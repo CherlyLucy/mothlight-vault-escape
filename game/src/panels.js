@@ -5,7 +5,7 @@
 
 import { ITEMS, SYMBOLS, W } from './config.js';
 import { drawItemIcon, drawMoth, drawSymbol, rr, text } from './render.js';
-import { dialSymbols, hasItem } from './state.js';
+import { dawnRemaining, dialSymbols, formatClock, formatTime, hasItem } from './state.js';
 
 export const PANEL = { x: 230, y: 84, w: 820, h: 528 };
 export const CLOSE_BTN = { id: 'close', x: PANEL.x + PANEL.w - 58, y: PANEL.y + 14, w: 44, h: 44 };
@@ -47,6 +47,15 @@ export function panelButtons(s) {
   }
   if (s.panel === 'mural' && hasItem(s, 'uvTorch') && !s.flags.muralSeen) {
     buttons.push({ id: 'mural:shine', label: 'Shine the UV torch', x: 490, y: 500, w: 300, h: 56 });
+  }
+  if (s.panel === 'clock' && !s.flags.clockDrawerOpen) {
+    buttons.push(
+      { id: 'clock:h-1', label: 'Hour −', x: 300, y: 500, w: 130, h: 56 },
+      { id: 'clock:h+1', label: 'Hour +', x: 442, y: 500, w: 130, h: 56 },
+      { id: 'clock:m-5', label: 'Min −5', x: 584, y: 500, w: 130, h: 56 },
+      { id: 'clock:m+5', label: 'Min +5', x: 726, y: 500, w: 130, h: 56 },
+      { id: 'clock:try', label: 'Try the drawer', x: 868, y: 500, w: 172, h: 56 },
+    );
   }
   return buttons;
 }
@@ -149,8 +158,10 @@ function drawCabinetPanel(ctx, s) {
     drawItemIcon(ctx, 'ledger', cx + 110, cy - 30, 110);
     text(ctx, 'dial crank', cx - 110, cy + 52, { size: 17, color: INK, align: 'center' });
     text(ctx, 'ledger page', cx + 110, cy + 52, { size: 17, color: INK, align: 'center' });
-    text(ctx, '“Shine the violet light where the wall looks blank.”', cx, cy + 104,
+    text(ctx, '“Shine the violet light where the wall looks blank.”', cx, cy + 96,
       { size: 19, color: '#d8c9a0', align: 'center', weight: 500 });
+    text(ctx, `Ledger margin, in pencil: “the clock lies — set it to ${formatClock(s.clockTarget.h, s.clockTarget.m)}.”`,
+      cx, cy + 130, { size: 17, color: '#b29cff', align: 'center', weight: 500 });
     return;
   }
   ctx.strokeStyle = '#8b929c'; ctx.lineWidth = 9; ctx.lineCap = 'round';
@@ -280,17 +291,50 @@ function drawFlavourPanel(ctx, s) {
     text(ctx, 'The glass is cold. Somewhere out there, the collector who locked you in is having tea.',
       W / 2, 430, { size: 17.5, color: DIM, align: 'center', weight: 500 });
   } else if (s.panel === 'clock') {
-    panelShell(ctx, 'Stopped clock', '11:47, and the second hand twitches like it remembers being alive.');
+    const open = s.flags.clockDrawerOpen;
+    panelShell(ctx, 'Stopped clock · drawer', open
+      ? 'Ticking again. The drawer gave up its pin, note and seal.'
+      : hasItem(s, 'ledger')
+        ? `The ledger margin said ${formatClock(s.clockTarget.h, s.clockTarget.m)}. Set the hands, try the drawer.`
+        : 'A drawer seam under the pendulum. Somewhere, a page names the true time.');
+    const cx = W / 2, cy = 316;
+    ctx.fillStyle = '#3a281a'; rr(ctx, cx - 120, cy - 150, 240, 300, 60); ctx.fill();
     ctx.fillStyle = '#e9dfc4';
-    ctx.beginPath(); ctx.arc(W / 2, 330, 104, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy - 40, 96, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = GOLD; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(W / 2, 330, 104, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#2c2118'; ctx.lineCap = 'round'; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(W / 2, 330); ctx.lineTo(W / 2 - 14, 330 - 56); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy - 40, 96, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#2c2118';
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(a) * 78, cy - 40 - Math.cos(a) * 78, i % 3 ? 4 : 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const hourAngle = ((s.clockH % 12) + s.clockM / 60) * Math.PI / 6;
+    const minAngle = s.clockM * Math.PI / 30;
+    ctx.strokeStyle = '#2c2118'; ctx.lineCap = 'round'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(cx, cy - 40);
+    ctx.lineTo(cx + Math.sin(hourAngle) * 50, cy - 40 - Math.cos(hourAngle) * 50); ctx.stroke();
     ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(W / 2, 330); ctx.lineTo(W / 2 - 66, 330 + 48); ctx.stroke();
-    text(ctx, 'A red herring with good joinery. The moths keep the real time.',
-      W / 2, 492, { size: 17, color: DIM, align: 'center', weight: 500 });
+    ctx.beginPath(); ctx.moveTo(cx, cy - 40);
+    ctx.lineTo(cx + Math.sin(minAngle) * 76, cy - 40 - Math.cos(minAngle) * 76); ctx.stroke();
+    ctx.fillStyle = GOLD;
+    ctx.beginPath(); ctx.arc(cx, cy - 40, 9, 0, Math.PI * 2); ctx.fill();
+    text(ctx, formatClock(s.clockH, s.clockM), cx, cy + 92,
+      { size: 34, color: '#f4e3b2', align: 'center', font: 'ui-monospace, monospace' });
+    // Drawer under the face
+    ctx.strokeStyle = open ? '#7fc98a' : 'rgba(217,164,65,0.7)'; ctx.lineWidth = 3;
+    rr(ctx, cx - 86, cy + 112, 172, 34, 7); ctx.stroke();
+    text(ctx, open ? 'DRAWER OPEN ✓ +90s dawn' : 'drawer — shut', cx, cy + 130,
+      { size: 15, color: open ? '#a8e0b2' : DIM, align: 'center', font: 'ui-monospace, monospace' });
+    if (open) {
+      drawItemIcon(ctx, 'keeperNote', cx - 190, cy + 40, 76);
+      drawItemIcon(ctx, 'mothSeal', cx + 190, cy + 40, 76);
+      drawItemIcon(ctx, 'mothPin', cx + 190, cy - 70, 60);
+    } else {
+      text(ctx, 'Hour / minute buttons turn the hands. Dawn pauses while you think in here.',
+        cx, 478, { size: 15.5, color: DIM, align: 'center', weight: 500 });
+    }
   }
 }
 
@@ -315,8 +359,10 @@ function drawJournalPanel(ctx, s) {
     y = ly + 36;
   }
   const carried = s.inventory.map((i) => ITEMS[i].label).join(' · ') || 'nothing yet';
-  text(ctx, `Carrying: ${carried}`, PANEL.x + 52, PANEL.y + PANEL.h - 58,
+  text(ctx, `Carrying: ${carried}`, PANEL.x + 52, PANEL.y + PANEL.h - 78,
     { size: 15.5, color: '#d8c9a0', weight: 500 });
+  text(ctx, `Dawn ${s.dawnExpired ? 'broke' : formatTime(dawnRemaining(s))} · pins ${s.pins}/6 · notes ${s.notes.length}/4 · hints ${s.hintsUsed} · wrong codes ${s.wrongCodes}`,
+    PANEL.x + 52, PANEL.y + PANEL.h - 50, { size: 15, color: DIM, weight: 500 });
 }
 
 export function drawPanel(ctx, s, t) {
